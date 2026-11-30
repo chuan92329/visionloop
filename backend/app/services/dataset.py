@@ -12,7 +12,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import io
+
 import yaml
+from PIL import Image as PILImage
+from PIL import ImageDraw
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -219,6 +223,32 @@ def iter_yolo(
             f"labels/{img.split}/{Path(fname).stem}.txt",
             data=("\n".join(lines) + ("\n" if lines else "")).encode(),
         )
+
+
+def iter_masks(db: Session, project: Project) -> Iterator[ExportEntry]:
+    """Black-and-white masks: for every confirmed image (split or not) ``images/<name>`` and
+    ``masks/<name>.png``, the same size, objects white (255) on black (0).  An object with only
+    a box is filled as a rectangle; an image without objects gets an all-black mask."""
+    images = list(
+        db.scalars(
+            select(Image)
+            .options(selectinload(Image.annotations))
+            .where(Image.project_id == project.id, Image.status == STATUS_REVIEWED)
+            .order_by(Image.id)
+        )
+    )
+    if not images:
+        raise ValueError("沒有已確認的圖片可以匯出，請先在標註畫面按「確認」")
+    for img in images:
+        fname = export_filename(img)
+        yield ExportEntry(f"images/{fname}", source=storage.image_path(project.id, img.stored_name))
+        mask = PILImage.new("L", (img.width, img.height), 0)
+        draw = ImageDraw.Draw(mask)
+        for a in img.annotations:
+            draw.polygon([(float(x), float(y)) for x, y in _outline(a)], fill=255)
+        buf = io.BytesIO()
+        mask.save(buf, format="PNG", optimize=True)
+        yield ExportEntry(f"masks/{Path(fname).stem}.png", data=buf.getvalue())
 
 
 def coco_dict(project: Project, images: list[Image], *, category_id_offset: int = 1) -> dict:

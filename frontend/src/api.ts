@@ -301,7 +301,7 @@ export const api = {
       ...(pattern ? { pattern } : {}),
       overwrite,
     }),
-  exportUrl: (pid: number, format: "yolo" | "yolo-seg" | "coco") => `/api/projects/${pid}/export?format=${format}`,
+  exportUrl: (pid: number, format: "yolo" | "yolo-seg" | "coco" | "mask") => `/api/projects/${pid}/export?format=${format}`,
 
   plugins: () => request<PluginList>("GET", "/api/plugins"),
   reloadPlugins: () => request<PluginList>("POST", "/api/plugins/reload"),

@@ -16,6 +16,18 @@ export default function SplitTab({ project, onChanged }: { project: Project; onC
   const [stratify, setStratify] = useState(true);
   const [lockAfter, setLockAfter] = useState(false);
   const [stats, setStats] = useState<SplitStats | null>(null);
+  const exportToast = useToast();
+  // without anything to export the server answers with an error, which the browser would save as a file
+  const splitImages = stats ? stats.images.train + stats.images.valid + stats.images.test : 0;
+  const guardExport = (needsSplit: boolean) => (e: React.MouseEvent) => {
+    if (project.stats.reviewed === 0) {
+      e.preventDefault();
+      exportToast("還沒有已確認的圖片：在標註畫面按「確認」（Enter）後才能匯出", "error");
+    } else if (needsSplit && splitImages === 0) {
+      e.preventDefault();
+      exportToast("YOLO 與 COCO 只匯出已切分的圖片，請先按「切分新資料」", "error");
+    }
+  };
   const [warnings, setWarnings] = useState<string[]>([]);
   const [grouping, setGrouping] = useState(false);
   const { busy, run } = useAction();
@@ -204,14 +216,23 @@ export default function SplitTab({ project, onChanged }: { project: Project; onC
           </p>
         )}
         <div className="row">
-          <a className="btn" href={api.exportUrl(project.id, "yolo")} download>
+          <a className="btn" href={api.exportUrl(project.id, "yolo")} download onClick={guardExport(true)}>
             下載 YOLO 格式
           </a>
-          <a className="btn" href={api.exportUrl(project.id, "yolo-seg")} download>
+          <a className="btn" href={api.exportUrl(project.id, "yolo-seg")} download onClick={guardExport(true)}>
             下載 YOLO 分割格式
           </a>
-          <a className="btn" href={api.exportUrl(project.id, "coco")} download>
+          <a className="btn" href={api.exportUrl(project.id, "coco")} download onClick={guardExport(true)}>
             下載 COCO 格式
+          </a>
+          <a
+            className="btn"
+            href={api.exportUrl(project.id, "mask")}
+            download
+            onClick={guardExport(false)}
+            title="images/ 原圖與 masks/ 同名 PNG：物件白色（255）、背景黑色（0）。包含所有已確認的圖片，不需要先切分"
+          >
+            下載黑白遮罩 PNG
           </a>
         </div>
       </div>

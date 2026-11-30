@@ -72,13 +72,15 @@ def auto_group(project_id: int, body: AutoGroupRequest, db: Session = Depends(ge
 def export(
     project_id: int,
     background: BackgroundTasks,
-    format: Literal["yolo", "yolo-seg", "coco"] = "yolo",
+    format: Literal["yolo", "yolo-seg", "coco", "mask"] = "yolo",
     db: Session = Depends(get_db),
 ):
     project = get_project(db, project_id)
     try:
         if format == "coco":
             entries = dataset.iter_coco(db, project)
+        elif format == "mask":
+            entries = dataset.iter_masks(db, project)
         else:
             entries = dataset.iter_yolo(db, project, segmentation=format == "yolo-seg")
         tmp = Path(tempfile.mkdtemp(prefix="visionloop-export-")) / "export.zip"
